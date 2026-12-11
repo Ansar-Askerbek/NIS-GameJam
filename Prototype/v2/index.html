@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lorentz Lab — NIS GameJam</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: #070b14;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 14px;
+      user-select: none;
+    }
+    header, .filter-bar, .toolbar {
+      width: 960px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 9px 14px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .title { font-size: 17px; font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; }
+    .subtitle { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .formula-pill {
+      font-family: monospace;
+      font-size: 12px;
+      padding: 4px 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      color: #38bdf8;
+    }
+    .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.12s;
+    }
+    button:hover { background: #334155; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.filter-active { background: #7c3aed; border-color: #a78bfa; color: #fff; }
+    button.btn-erase.active { background: #e11d48; border-color: #fb7185; color: #fff; }
+    button.btn-launch { background: #16a34a; border-color: #22c55e; color: #fff; }
+    button.btn-launch:hover { background: #15803d; }
+    button.btn-stop { background: #dc2626; border-color: #ef4444; color: #fff; }
+    button.completed { border-color: #22c55e; }
+    .canvas-wrap {
+      position: relative;
+      width: 960px;
+      max-width: 100%;
+      border: 2px solid #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(2, 132, 199, 0.15);
+    }
+    canvas { display: block; width: 100%; height: auto; background: #050811; cursor: crosshair; }
+    #statusBanner {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 9px 22px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      display: none;
+      pointer-events: none;
+      text-align: center;
+    }
+    .status-win { background: rgba(22, 163, 74, 0.92); color: #fff; border: 1px solid #4ade80; }
+    .status-fail { background: rgba(220, 38, 38, 0.92); color: #fff; border: 1px solid #f87171; }
+    .telemetry {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid #1e293b;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+    .hint {
+      width: 960px;
+      max-width: 100%;
+      margin-top: 8px;
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+    label { font-size: 12px; color: #94a3b8; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="title">LORENTZ LAB // PHYSICS SANDBOX & PUZZLE</div>
+      <div class="subtitle" id="levelDesc">Загрузка...</div>
+    </div>
+    <div class="formula-pill" id="formulaDisplay">F = k·q₁q₂ / r²</div>
+  </header>
+
+  <div class="filter-bar">
+    <div class="group" id="sectionFilters">
+      <button class="filter-active" onclick="setSectionFilter('all', this)">Все разделы</button>
+      <button onclick="setSectionFilter('electrostatics', this)">Электростатика</button>
+      <button onclick="setSectionFilter('magnetism', this)">Магнетизм</button>
+      <button onclick="setSectionFilter('gravity', this)">Гравитация</button>
+      <button onclick="setSectionFilter('mixed', this)">Мультифизика</button>
+    </div>
+    <div class="group" id="levelButtons"></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="group">
+      <button id="toolPlus" class="active" onclick="setTool('plus', this)">+q (<span id="chargesLeft">0</span>)</button>
+      <button id="toolMinus" onclick="setTool('minus', this)">−q</button>
+      <button id="toolMagnet" onclick="setTool('magnet', this)">Магнит B (<span id="magnetsLeft">0</span>)</button>
+      <button id="toolGravity" onclick="setTool('gravity', this)">Масса M (<span id="gravityLeft">0</span>)</button>
+      <button id="toolErase" class="btn-erase" onclick="setTool('erase', this)">Ластик</button>
+      <label><input type="checkbox" id="togglePreview" checked /> Прогноз</label>
+    </div>
+
+    <div class="group">
+      <button id="btnRun" class="btn-launch" onclick="toggleSimulation(this)">▶ Пуск [Space]</button>
+      <button onclick="resetParticle(this)">↺ Сброс</button>
+      <button onclick="clearPlayerObjects(this)">Очистить</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="gameCanvas" width="960" height="600"></canvas>
+    <div id="statusBanner"></div>
+    <div class="telemetry" id="telemetryBox">v = 0 px/с | a = 0 px/с² | Поле E: экранируется стенами</div>
+  </div>
+
+  <div class="hint">
+    <span>ЛКМ — поставить / перетащить • Зажать ЛКМ в режиме Ластика или ПКМ — удалить</span>
+    <span>Численный метод: RK4 (4 подшага/кадр) • Экранирование полей (Лианг—Барски)</span>
+  </div>
+
+  <script src="levels.js"></script>
+  <script src="physics.js"></script>
+  <script src="render.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

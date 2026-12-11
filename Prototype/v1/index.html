@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lorentz Lab — NIS GameJam</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: #070b14;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+      user-select: none;
+    }
+    header {
+      width: 960px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 10px 16px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+    }
+    .title { font-size: 18px; font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; }
+    .subtitle { font-size: 12px; color: #94a3b8; }
+    .levels { display: flex; gap: 6px; }
+    button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      padding: 7px 13px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.btn-launch { background: #16a34a; border-color: #22c55e; color: #fff; }
+    button.btn-launch:hover { background: #15803d; }
+    button.btn-stop { background: #dc2626; border-color: #ef4444; color: #fff; }
+    .toolbar {
+      width: 960px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 10px 16px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+    }
+    .tool-group { display: flex; gap: 8px; align-items: center; }
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #1e293b;
+      color: #94a3b8;
+    }
+    .canvas-wrap {
+      position: relative;
+      border: 2px solid #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(2, 132, 199, 0.15);
+    }
+    canvas { display: block; background: #050811; cursor: crosshair; }
+    #statusBanner {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      display: none;
+      pointer-events: none;
+    }
+    .status-win { background: rgba(22, 163, 74, 0.9); color: #fff; border: 1px solid #4ade80; }
+    .status-fail { background: rgba(220, 38, 38, 0.9); color: #fff; border: 1px solid #f87171; }
+    .hint {
+      width: 960px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+    label { font-size: 12px; color: #94a3b8; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="title">LORENTZ LAB // 2D FIELD PUZZLE</div>
+      <div class="subtitle" id="levelDesc">Уровень 1: Отклонение зарядом</div>
+    </div>
+    <div class="levels" id="levelButtons"></div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tool-group">
+      <button id="toolPlus" class="active" onclick="setTool('plus')">+ Заряд (<span id="chargesLeft">2</span>)</button>
+      <button id="toolMinus" onclick="setTool('minus')">− Заряд</button>
+      <button id="toolMagnet" onclick="setTool('magnet')">Магнит B (<span id="magnetsLeft">0</span>)</button>
+      <button id="toolErase" onclick="setTool('erase')">Ластик</button>
+      <label><input type="checkbox" id="togglePreview" checked /> Прогноз траектории</label>
+    </div>
+
+    <div class="tool-group">
+      <button id="btnRun" class="btn-launch" onclick="toggleSimulation()">▶ Пуск</button>
+      <button onclick="resetParticle()">↺ Сброс</button>
+      <button onclick="clearPlayerObjects()">Очистить поле</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="gameCanvas" width="960" height="600"></canvas>
+    <div id="statusBanner"></div>
+  </div>
+
+  <div class="hint">
+    <span>ЛКМ — поставить или перетащить объект • ПКМ — удалить объект</span>
+    <span>Физика: Закон Кулона + Сила Лоренца (интегрирование RK4)</span>
+  </div>
+
+  <script src="levels.js"></script>
+  <script src="physics.js"></script>
+  <script src="render.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

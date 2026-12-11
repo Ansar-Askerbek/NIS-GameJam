@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lorentz Lab — Physics Sandbox & Puzzle</title>
+  <link rel="stylesheet" href="styles/style.css" />
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="title">LORENTZ LAB // PHYSICS ENGINE</div>
+      <div class="subtitle" id="levelDesc">Загрузка...</div>
+    </div>
+    <div class="formula-pill" id="formulaDisplay">F = k·q₁q₂ / r²</div>
+  </header>
+
+  <div class="filter-bar">
+    <div class="group" id="sectionFilters">
+      <button class="filter-active" onclick="GameApp.setSectionFilter('all', this)">Все разделы</button>
+      <button onclick="GameApp.setSectionFilter('electrostatics', this)">Электростатика</button>
+      <button onclick="GameApp.setSectionFilter('magnetism', this)">Магнетизм</button>
+      <button onclick="GameApp.setSectionFilter('gravity', this)">Гравитация</button>
+      <button onclick="GameApp.setSectionFilter('mixed', this)">Мультифизика</button>
+    </div>
+    <div class="group" id="levelButtons"></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="group">
+      <button id="toolPlus" class="active" onclick="GameApp.setTool('plus', this)">+q (<span id="chargesLeft">0</span>)</button>
+      <button id="toolMinus" onclick="GameApp.setTool('minus', this)">−q</button>
+      <button id="toolMagnet" onclick="GameApp.setTool('magnet', this)">Магнит B (<span id="magnetsLeft">0</span>)</button>
+      <button id="toolGravity" onclick="GameApp.setTool('gravity', this)">Масса M (<span id="gravityLeft">0</span>)</button>
+      <button id="toolErase" class="btn-erase" onclick="GameApp.setTool('erase', this)">Ластик</button>
+      <label><input type="checkbox" id="togglePreview" checked /> Прогноз</label>
+    </div>
+
+    <div class="group">
+      <button id="btnRun" class="btn-launch" onclick="GameApp.toggleSimulation(this)">▶ Пуск [Space]</button>
+      <button onclick="GameApp.resetParticle(this)">↺ Сброс</button>
+      <button onclick="GameApp.clearPlayerObjects(this)">Очистить</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="gameCanvas" width="960" height="600"></canvas>
+    <div id="statusBanner"></div>
+    <div class="telemetry" id="telemetryBox">v = 0 px/с | a = 0 px/с²</div>
+  </div>
+
+  <div class="hint">
+    <span>ЛКМ — поставить / перетащить • Зажать ЛКМ с Ластиком или ПКМ — удалить</span>
+    <span>Интегратор: RK4 • Экранирование полей: алгоритм Лианга—Барски</span>
+  </div>
+
+  <!-- 1. Настройки и звук -->
+  <script src="settings/config.js"></script>
+  <script src="settings/audio.js"></script>
+
+  <!-- 2. Физические модули -->
+  <script src="settings/physics/electrostatics.js"></script>
+  <script src="settings/physics/magnetism.js"></script>
+  <script src="settings/physics/gravity.js"></script>
+  <script src="settings/physics/engine.js"></script>
+
+  <!-- 3. Уровни по разделам -->
+  <script src="settings/levels/electrostatics.js"></script>
+  <script src="settings/levels/magnetism.js"></script>
+  <script src="settings/levels/gravity.js"></script>
+  <script src="settings/levels/mixed.js"></script>
+
+  <!-- 4. Графика, управление и запуск -->
+  <script src="settings/render.js"></script>
+  <script src="settings/input.js"></script>
+  <script src="settings/main.js"></script>
+</body>
+</html>
