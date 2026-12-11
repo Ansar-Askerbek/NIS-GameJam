@@ -1,5 +1,6 @@
 Lorentz Lab - a half-professional lab for students and indibiduals who likes physics. 
 Structure of the project
+
 <p>
 lorentz-lab/
 ├── index.html                  ← Только скелет страницы и подключение скриптов
