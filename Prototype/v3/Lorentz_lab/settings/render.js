@@ -12,7 +12,42 @@ window.Renderer = {
     // 1. Векторная сетка поля (из кэша)
     this.drawVectorFieldCached(ctx, width, height, level, playerObjects);
 
-    // 2. Вязкие среды
+    // 2. Однородные электрические поля (конденсаторы)
+    for (const ez of level.electricZones || []) {
+      ctx.save();
+      ctx.fillStyle = "rgba(250, 204, 21, 0.08)";
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.fillRect(ez.x, ez.y, ez.w, ez.h);
+      ctx.strokeRect(ez.x, ez.y, ez.w, ez.h);
+      ctx.setLineDash([]);
+
+      // Обкладки конденсатора в зависимости от направления поля
+      if (Math.abs(ez.Ey || 0) >= Math.abs(ez.Ex || 0) && (ez.Ey || 0) !== 0) {
+        const topPos = ez.Ey > 0;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = topPos ? THEME.chargePlus : THEME.chargeMinus;
+        ctx.beginPath(); ctx.moveTo(ez.x, ez.y); ctx.lineTo(ez.x + ez.w, ez.y); ctx.stroke();
+        ctx.strokeStyle = topPos ? THEME.chargeMinus : THEME.chargePlus;
+        ctx.beginPath(); ctx.moveTo(ez.x, ez.y + ez.h); ctx.lineTo(ez.x + ez.w, ez.y + ez.h); ctx.stroke();
+      } else if ((ez.Ex || 0) !== 0) {
+        const leftPos = ez.Ex > 0;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = leftPos ? THEME.chargePlus : THEME.chargeMinus;
+        ctx.beginPath(); ctx.moveTo(ez.x, ez.y); ctx.lineTo(ez.x, ez.y + ez.h); ctx.stroke();
+        ctx.strokeStyle = leftPos ? THEME.chargeMinus : THEME.chargePlus;
+        ctx.beginPath(); ctx.moveTo(ez.x + ez.w, ez.y); ctx.lineTo(ez.x + ez.w, ez.y + ez.h); ctx.stroke();
+      }
+
+      ctx.fillStyle = "#facc15";
+      ctx.font = "12px monospace";
+      const label = ez.Ey ? `E_y = ${ez.Ey > 0 ? "+" : ""}${ez.Ey}` : `E_x = ${ez.Ex > 0 ? "+" : ""}${ez.Ex}`;
+      ctx.fillText(`⚡ ${label}`, ez.x + 10, ez.y + ez.h - 10);
+      ctx.restore();
+    }
+
+    // 3. Вязкие среды
     for (const dz of level.dragZones || []) {
       ctx.save();
       ctx.fillStyle = THEME.dragFill;
@@ -27,7 +62,7 @@ window.Renderer = {
       ctx.restore();
     }
 
-    // 3. Магнитные зоны (Bz > 0 -> ⊗ вглубь экрана)
+    // 4. Магнитные зоны (Bz > 0 -> ⊗ вглубь экрана)
     const drawMagnet = (m) => {
       const symbol = m.Bz >= 0 ? "⊗" : "⊙";
       ctx.save();
@@ -66,7 +101,7 @@ window.Renderer = {
     for (const m of level.magneticZones || []) drawMagnet(m);
     for (const o of playerObjects) if (o.type === "magnet") drawMagnet(o);
 
-    // 4. Стены (экраны и диэлектрики)
+    // 5. Стены (экраны и диэлектрики)
     for (const w of level.walls || []) {
       const isDielectric = w.dielectricEps && w.dielectricEps > 1;
       const stroke = isDielectric ? THEME.dielectricStroke : THEME.wallScreenStroke;
@@ -87,7 +122,7 @@ window.Renderer = {
       ctx.restore();
     }
 
-    // 5. Прогноз траектории
+    // 6. Прогноз траектории
     if (previewTrail && previewTrail.length > 1) {
       ctx.save();
       ctx.strokeStyle = THEME.previewLine;
@@ -100,18 +135,18 @@ window.Renderer = {
       ctx.restore();
     }
 
-    // 6. Старт и Финиш
+    // 7. Старт и Финиш
     this.drawEmitter(ctx, level.emitter);
     this.drawTarget(ctx, level.target);
 
-    // 7. Гравитационные массы и Заряды
+    // 8. Гравитационные массы и Заряды
     for (const g of level.gravityWells || []) this.drawGravity(ctx, g);
     for (const o of playerObjects) if (o.type === "gravity") this.drawGravity(ctx, o);
 
     for (const c of level.fixedCharges || []) this.drawCharge(ctx, c);
     for (const o of playerObjects) if (o.type === "charge") this.drawCharge(ctx, o);
 
-    // 8. Подсветка объекта под курсором
+    // 9. Подсветка объекта под курсором
     if (hoveredObjIdx !== -1 && playerObjects[hoveredObjIdx]) {
       const target = playerObjects[hoveredObjIdx];
       const ringR = target.type === "magnet" ? (target.radius || SIZES.magnetDefaultRadius) + 4 : 21;
@@ -125,7 +160,7 @@ window.Renderer = {
       ctx.restore();
     }
 
-    // 9. Шлейф и частица
+    // 10. Шлейф, частица и инспектор векторов сил
     if (particle.trail.length > 1) {
       ctx.save();
       ctx.strokeStyle = THEME.particleTrail;
@@ -139,6 +174,8 @@ window.Renderer = {
       ctx.restore();
     }
 
+    this.drawParticleVectors(ctx, particle, level, playerObjects);
+
     ctx.save();
     ctx.fillStyle = THEME.particleCore;
     ctx.shadowColor = THEME.particleTrail;
@@ -148,7 +185,7 @@ window.Renderer = {
     ctx.fill();
     ctx.restore();
 
-    // 10. Призрак нового объекта
+    // 11. Призрак нового объекта
     if (hoverPos && currentTool !== "erase" && hoveredObjIdx === -1) {
       ctx.save();
       ctx.globalAlpha = 0.45;
@@ -167,6 +204,88 @@ window.Renderer = {
       }
       ctx.restore();
     }
+
+    // 12. Научная телеметрия законов сохранения
+    this.drawTelemetryHUD(ctx, height, particle, level, playerObjects);
+  },
+
+  _drawArrow(ctx, x, y, vx, vy, color, label, maxLen = 46) {
+    const mag = Math.hypot(vx, vy);
+    if (mag < 1) return;
+    const len = Math.min(maxLen, 10 + Math.log10(mag + 1) * 11);
+    const ang = Math.atan2(vy, vx);
+    const ex = x + Math.cos(ang) * len;
+    const ey = y + Math.sin(ang) * len;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(ex - Math.cos(ang - 0.45) * 6, ey - Math.sin(ang - 0.45) * 6);
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - Math.cos(ang + 0.45) * 6, ey - Math.sin(ang + 0.45) * 6);
+    ctx.stroke();
+
+    if (label) {
+      ctx.font = "bold 10px monospace";
+      ctx.fillText(label, ex + Math.cos(ang) * 5 + 2, ey + Math.sin(ang) * 5 + 3);
+    }
+    ctx.restore();
+  },
+
+  drawParticleVectors(ctx, particle, level, playerObjects) {
+    if (!particle || particle.trail.length < 2) return;
+    const mass = particle.mass || (level.emitter && level.emitter.mass) || 1;
+    const e = ElectrostaticsPhysics.getAcceleration(particle.x, particle.y, particle.q, level, playerObjects);
+    const m = MagnetismPhysics.getAcceleration(particle.x, particle.y, particle.vx, particle.vy, particle.q, level, playerObjects);
+    const g = GravityPhysics.getAcceleration(particle.x, particle.y, particle.vx, particle.vy, level, playerObjects);
+
+    this._drawArrow(ctx, particle.x, particle.y, particle.vx, particle.vy, "#38bdf8", "v", 42);
+    this._drawArrow(ctx, particle.x, particle.y, e.ax, e.ay, "#facc15", "Fe", 46);
+    this._drawArrow(ctx, particle.x, particle.y, m.ax, m.ay, "#f472b6", "Fb", 46);
+    this._drawArrow(ctx, particle.x, particle.y, g.ax * mass, g.ay * mass, "#a78bfa", "Fg", 40);
+  },
+
+  drawTelemetryHUD(ctx, height, particle, level, playerObjects) {
+    const mass = particle.mass || (level.emitter && level.emitter.mass) || 1;
+    const q = particle.q ?? (level.emitter && level.emitter.q) ?? 1;
+    const speed = Math.hypot(particle.vx, particle.vy);
+    const ek = (0.5 * mass * speed * speed) / 1000;
+
+    // Считаем суммарное Bz в точке частицы для ларморовского радиуса
+    let bz = 0;
+    const defaultR = GAME_CONFIG.SIZES.magnetDefaultRadius;
+    const checkB = (mag) => {
+      if (mag.shape === "rect") {
+        if (particle.x >= mag.x && particle.x <= mag.x + mag.w && particle.y >= mag.y && particle.y <= mag.y + mag.h) bz += mag.Bz;
+      } else {
+        const r = mag.radius || defaultR;
+        if ((particle.x - mag.x) ** 2 + (particle.y - mag.y) ** 2 <= r * r) bz += mag.Bz;
+      }
+    };
+    for (const mag of level.magneticZones || []) checkB(mag);
+    for (const o of playerObjects) if (o.type === "magnet") checkB(o);
+
+    const rLarmor = Math.abs(bz * q) > 1e-4 ? `${Math.round((mass * speed) / Math.abs(q * bz))} px` : "∞";
+
+    const boxX = 12;
+    const boxY = height - 66;
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 13, 26, 0.78)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(boxX, boxY, 248, 54);
+    ctx.strokeRect(boxX, boxY, 248, 54);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "11px monospace";
+    ctx.fillText(`v = ${speed.toFixed(1)} px/с | Ek = ${ek.toFixed(2)} кЕд`, boxX + 10, boxY + 18);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText(`q = ${q > 0 ? "+" : ""}${q} | m = ${mass.toFixed(1)} | R_L = ${rLarmor}`, boxX + 10, boxY + 38);
+    ctx.restore();
   },
 
   drawVectorFieldCached(ctx, width, height, level, playerObjects) {
