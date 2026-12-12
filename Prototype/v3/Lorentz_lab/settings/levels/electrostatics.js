@@ -16,8 +16,7 @@ GAME_LEVELS.push(
     gravityWells: [],
     dragZones: []
   },
- {
-    {
+  {
     id: "elec-2",
     section: "electrostatics",
     name: "Э-2: Диэлектрик",
