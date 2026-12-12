@@ -41,7 +41,7 @@
       <button id="btnRun" class="btn-launch" onclick="GameApp.toggleSimulation(this)">▶ Пуск [Space]</button>
       <button onclick="GameApp.resetParticle(this)">↺ Сброс</button>
       <button onclick="GameApp.clearPlayerObjects(this)">Очистить</button>
-      <button id="btnSound" onclick="toggleSaberSound()">🔊 Звук</button>
+     <button id="btnSound" onclick="const m = AudioFX.toggleMute(); this.textContent = m ? '🔇 Тихо' : '🔊 Звук';">🔊 Звук</button>
     </div>
   </div>
 
@@ -76,38 +76,6 @@
   <script src="settings/render.js"></script>
   <script src="settings/input.js"></script>
   <script src="settings/main.js"></script>
- <script>
-    const saberAudio = new Audio('SaberDuel.wav');
-    saberAudio.volume = 0.35;
-    saberAudio.playbackRate = 1.8; // ускоряем — пропадает гул «мотора», появляется тон лазера
-    let soundEnabled = true;
-    let stopTimer = null;
-
-    function toggleSaberSound() {
-      soundEnabled = !soundEnabled;
-      document.getElementById('btnSound').textContent = soundEnabled ? '🔊 Звук' : '🔇 Тихо';
-      if (!soundEnabled) stopSaber();
-    }
-
-    function playSaber() {
-      if (!soundEnabled) return;
-      clearTimeout(stopTimer);
-      saberAudio.currentTime = 0;
-      saberAudio.play().catch(() => {});
-      stopTimer = setTimeout(stopSaber, 400); // обрезаем через 0.4 сек, чтобы не гудел дальше
-    }
-
-    function stopSaber() {
-      clearTimeout(stopTimer);
-      saberAudio.pause();
-      saberAudio.currentTime = 0;
-    }
-
-    document.getElementById('btnRun').addEventListener('click', playSaber);
-    document.querySelector('button[onclick*="resetParticle"]').addEventListener('click', stopSaber);
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !e.repeat) playSaber();
-    });
-  </script>
+ 
 </body>
 </html>
