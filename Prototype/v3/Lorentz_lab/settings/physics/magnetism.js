@@ -1,27 +1,33 @@
 window.MagnetismPhysics = {
   getAcceleration(x, y, vx, vy, qParticle, level, playerObjects) {
-    const allMagnets = [
-      ...(level.magneticZones || []),
-      ...playerObjects.filter(o => o.type === "magnet")
-    ];
-
     let totalBz = 0;
-    for (const m of allMagnets) {
+    const defaultR = GAME_CONFIG.SIZES.magnetDefaultRadius;
+
+    const addZone = (m) => {
       if (m.shape === "rect") {
         if (x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h) {
           totalBz += m.Bz;
         }
       } else {
-        const r = m.radius || GAME_CONFIG.SIZES.magnetDefaultRadius;
-        if (Math.hypot(x - m.x, y - m.y) <= r) {
+        const r = m.radius || defaultR;
+        const dx = x - m.x;
+        const dy = y - m.y;
+        if (dx * dx + dy * dy <= r * r) {
           totalBz += m.Bz;
         }
       }
+    };
+
+    const fixed = level.magneticZones;
+    if (fixed) {
+      for (let i = 0; i < fixed.length; i++) addZone(fixed[i]);
+    }
+    for (let i = 0; i < playerObjects.length; i++) {
+      if (playerObjects[i].type === "magnet") addZone(playerObjects[i]);
     }
 
     if (totalBz === 0) return { ax: 0, ay: 0 };
 
-    // F = q * [v x B]
     return {
       ax: qParticle * vy * totalBz,
       ay: -qParticle * vx * totalBz
