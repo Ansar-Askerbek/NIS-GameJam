@@ -1,12 +1,16 @@
 window.Renderer = {
+  _fieldCanvas: null,
+  _fieldCtx: null,
+  _fieldKey: "",
+
   draw(ctx, width, height, level, state, previewTrail) {
     const { THEME, SIZES } = GAME_CONFIG;
     const { playerObjects, particle, hoverPos, currentTool, hoveredObjIdx } = state;
 
     ctx.clearRect(0, 0, width, height);
 
-    // 1. Векторная сетка поля
-    this.drawVectorField(ctx, width, height, level, playerObjects);
+    // 1. Векторная сетка поля (из кэша)
+    this.drawVectorFieldCached(ctx, width, height, level, playerObjects);
 
     // 2. Вязкие среды
     for (const dz of level.dragZones || []) {
@@ -23,9 +27,9 @@ window.Renderer = {
       ctx.restore();
     }
 
-    // 3. Магнитные зоны
-    const allMagnets = [...(level.magneticZones || []), ...playerObjects.filter(o => o.type === "magnet")];
-    for (const m of allMagnets) {
+    // 3. Магнитные зоны (Bz > 0 -> ⊗ вглубь экрана)
+    const drawMagnet = (m) => {
+      const symbol = m.Bz >= 0 ? "⊗" : "⊙";
       ctx.save();
       ctx.fillStyle = THEME.magnetFill;
       ctx.strokeStyle = THEME.magnetStroke;
@@ -37,7 +41,14 @@ window.Renderer = {
         ctx.strokeRect(m.x, m.y, m.w, m.h);
         ctx.fillStyle = THEME.magnetStroke;
         ctx.font = "12px monospace";
-        ctx.fillText(`B = ${m.Bz > 0 ? "+" : ""}${m.Bz} Тл`, m.x + 10, m.y + 20);
+        ctx.fillText(`${symbol} B = ${m.Bz > 0 ? "+" : ""}${m.Bz} Тл`, m.x + 10, m.y + 20);
+        ctx.globalAlpha = 0.22;
+        ctx.textAlign = "center";
+        for (let gx = m.x + 32; gx < m.x + m.w - 16; gx += 48) {
+          for (let gy = m.y + 42; gy < m.y + m.h - 16; gy += 48) {
+            ctx.fillText(symbol, gx, gy);
+          }
+        }
       } else {
         const r = m.radius || SIZES.magnetDefaultRadius;
         ctx.beginPath();
@@ -47,10 +58,13 @@ window.Renderer = {
         ctx.fillStyle = THEME.magnetStroke;
         ctx.font = "bold 13px monospace";
         ctx.textAlign = "center";
-        ctx.fillText("⊙ B", m.x, m.y + 5);
+        ctx.fillText(`${symbol} B`, m.x, m.y + 5);
       }
       ctx.restore();
-    }
+    };
+
+    for (const m of level.magneticZones || []) drawMagnet(m);
+    for (const o of playerObjects) if (o.type === "magnet") drawMagnet(o);
 
     // 4. Стены (экраны и диэлектрики)
     for (const w of level.walls || []) {
@@ -91,11 +105,11 @@ window.Renderer = {
     this.drawTarget(ctx, level.target);
 
     // 7. Гравитационные массы и Заряды
-    const allGravity = [...(level.gravityWells || []), ...playerObjects.filter(o => o.type === "gravity")];
-    for (const g of allGravity) this.drawGravity(ctx, g);
+    for (const g of level.gravityWells || []) this.drawGravity(ctx, g);
+    for (const o of playerObjects) if (o.type === "gravity") this.drawGravity(ctx, o);
 
-    const allCharges = [...(level.fixedCharges || []), ...playerObjects.filter(o => o.type === "charge")];
-    for (const c of allCharges) this.drawCharge(ctx, c);
+    for (const c of level.fixedCharges || []) this.drawCharge(ctx, c);
+    for (const o of playerObjects) if (o.type === "charge") this.drawCharge(ctx, o);
 
     // 8. Подсветка объекта под курсором
     if (hoveredObjIdx !== -1 && playerObjects[hoveredObjIdx]) {
@@ -146,9 +160,38 @@ window.Renderer = {
         ctx.beginPath();
         ctx.arc(hoverPos.x, hoverPos.y, SIZES.magnetDefaultRadius, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.fillStyle = THEME.magnetStroke;
+        ctx.font = "bold 13px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("⊗ B", hoverPos.x, hoverPos.y + 5);
       }
       ctx.restore();
     }
+  },
+
+  drawVectorFieldCached(ctx, width, height, level, playerObjects) {
+    let key = `${width}x${height}:${level.id || level.name}:`;
+    for (let i = 0; i < playerObjects.length; i++) {
+      const o = playerObjects[i];
+      if (o.type === "charge") key += `c${Math.round(o.x)},${Math.round(o.y)},${o.q};`;
+      else if (o.type === "gravity") key += `g${Math.round(o.x)},${Math.round(o.y)},${o.M};`;
+    }
+
+    if (!this._fieldCanvas || this._fieldCanvas.width !== width || this._fieldCanvas.height !== height) {
+      this._fieldCanvas = document.createElement("canvas");
+      this._fieldCanvas.width = width;
+      this._fieldCanvas.height = height;
+      this._fieldCtx = this._fieldCanvas.getContext("2d");
+      this._fieldKey = "";
+    }
+
+    if (this._fieldKey !== key) {
+      this._fieldCtx.clearRect(0, 0, width, height);
+      this.drawVectorField(this._fieldCtx, width, height, level, playerObjects);
+      this._fieldKey = key;
+    }
+
+    ctx.drawImage(this._fieldCanvas, 0, 0);
   },
 
   drawVectorField(ctx, width, height, level, playerObjects) {
@@ -158,21 +201,27 @@ window.Renderer = {
     for (let x = step / 2; x < width; x += step) {
       for (let y = step / 2; y < height; y += step) {
         const { ax, ay } = PhysicsEngine.getAcceleration(x, y, 0, 0, 1, level, playerObjects);
-        const mag = Math.hypot(ax, ay);
-        if (mag < 1) {
+        const magSq = ax * ax + ay * ay;
+        if (magSq < 1) {
           ctx.fillStyle = THEME.gridDot;
           ctx.fillRect(x - 1, y - 1, 2, 2);
           continue;
         }
+        const mag = Math.sqrt(magSq);
         const len = Math.min(16, 4 + Math.log10(mag) * 4);
         const angle = Math.atan2(ay, ax);
         const alpha = Math.min(0.55, 0.12 + mag / 1500);
+        const ex = x + Math.cos(angle) * len;
+        const ey = y + Math.sin(angle) * len;
 
         ctx.strokeStyle = `rgba(${THEME.fieldArrowRGB}, ${alpha})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+        ctx.lineTo(ex, ey);
+        ctx.lineTo(ex - Math.cos(angle - 0.5) * 4, ey - Math.sin(angle - 0.5) * 4);
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - Math.cos(angle + 0.5) * 4, ey - Math.sin(angle + 0.5) * 4);
         ctx.stroke();
       }
     }
@@ -231,6 +280,12 @@ window.Renderer = {
 
   drawEmitter(ctx, e) {
     const { THEME } = GAME_CONFIG;
+    const isPos = (e.q ?? 1) >= 0;
+    const qColor = isPos ? THEME.chargePlus : THEME.chargeMinus;
+    const ang = Math.atan2(e.vy, e.vx);
+    const ex = e.x + Math.cos(ang) * 35;
+    const ey = e.y + Math.sin(ang) * 35;
+
     ctx.save();
     ctx.strokeStyle = THEME.emitter;
     ctx.lineWidth = 2.5;
@@ -238,11 +293,19 @@ window.Renderer = {
     ctx.arc(e.x, e.y, 14, 0, Math.PI * 2);
     ctx.stroke();
 
-    const ang = Math.atan2(e.vy, e.vx);
     ctx.beginPath();
-    ctx.moveTo(e.x, e.y);
-    ctx.lineTo(e.x + Math.cos(ang) * 35, e.y + Math.sin(ang) * 35);
+    ctx.moveTo(e.x + Math.cos(ang) * 14, e.y + Math.sin(ang) * 14);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(ex - Math.cos(ang - 0.45) * 7, ey - Math.sin(ang - 0.45) * 7);
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - Math.cos(ang + 0.45) * 7, ey - Math.sin(ang + 0.45) * 7);
     ctx.stroke();
+
+    ctx.fillStyle = qColor;
+    ctx.font = "bold 15px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isPos ? "+" : "−", e.x, e.y + 1);
     ctx.restore();
   },
 
