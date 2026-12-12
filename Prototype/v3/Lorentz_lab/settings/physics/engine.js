@@ -14,7 +14,7 @@ window.PhysicsEngine = {
   stepRK4(p, level, playerObjects, dt) {
     p.prevX = p.x;
     p.prevY = p.y;
-    const mass = p.mass || 1;
+    const mass = p.mass || (level.emitter && level.emitter.mass) || 1;
 
     const a1 = this.getAcceleration(p.x, p.y, p.vx, p.vy, p.q, level, playerObjects, mass);
     const k1vx = a1.ax * dt, k1vy = a1.ay * dt;
