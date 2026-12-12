@@ -2,8 +2,8 @@ GAME_LEVELS.push(
   {
     id: "mix-1",
     section: "mixed",
-    name: "Ф-1: Фильтр Вина",
-    description: "Мультифизика: Скрещенные поля E и B + вязкая среда торможения",
+    name: "Ф-1: Синтез полей",
+    description: "Мультифизика: Точечные заряды E + магнитная зона B + вязкая среда торможения",
     formula: "F = qE + q[v × B] − b·v",
     emitter: { x: 80, y: 300, vx: 290, vy: 0, q: 1 },
     target: { x: 860, y: 140, radius: 28 },
@@ -14,7 +14,7 @@ GAME_LEVELS.push(
     fixedCharges: [],
     magneticZones: [{ shape: "rect", x: 180, y: 160, w: 260, h: 280, Bz: 0.9, fixed: true }],
     gravityWells: [],
-    dragZones: [{ x: 580, y: 50, w: 200, h: 170, drag: 1.6 }]
+    dragZones: [{ x: 580, y: 50, w: 200, h: 170, drag: 0.85 }]
   },
   {
     id: "sandbox",
