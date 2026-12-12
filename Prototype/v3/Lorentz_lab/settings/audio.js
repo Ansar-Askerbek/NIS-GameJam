@@ -4,6 +4,8 @@ window.AudioFX = {
   humBuffer: null,
   humSource: null,
   humGain: null,
+  loadingHum: false,
+  humActive: false,
 
   getCtx() {
     if (!this.ctx) {
@@ -14,15 +16,23 @@ window.AudioFX = {
   },
 
   async loadHum(url = "SaberDuel.wav") {
+    if (this.humBuffer || this.loadingHum) return;
+    this.loadingHum = true;
     try {
       const res = await fetch(url);
       if (!res.ok) return;
       const arr = await res.arrayBuffer();
       this.humBuffer = await this.getCtx().decodeAudioData(arr);
-    } catch (e) {}
+      if (this.humActive && !this.muted) {
+        this.startHum();
+      }
+    } catch (e) {} finally {
+      this.loadingHum = false;
+    }
   },
 
   startHum() {
+    this.humActive = true;
     if (this.muted || !this.humBuffer || this.humSource) return;
     try {
       const ctx = this.getCtx();
@@ -48,6 +58,7 @@ window.AudioFX = {
   },
 
   stopHum() {
+    this.humActive = false;
     if (!this.humSource) return;
     try { this.humSource.stop(); } catch (e) {}
     this.humSource = null;
@@ -86,8 +97,16 @@ window.AudioFX = {
   placeMinus() { this.play(460, 340, "sine", 0.08); },
   placeOther() { this.play(280, 360, "triangle", 0.1); },
   erase()      { this.play(260, 120, "sawtooth", 0.09, 0.05); },
-  launch()     { this.loadHum(); this.play(320, 680, "sine", 0.16); this.startHum(); },
-  fail()       { this.stopHum(); this.play(220, 75, "sawtooth", 0.3, 0.08); },
+  launch() {
+    this.stopHum();
+    this.loadHum();
+    this.play(320, 680, "sine", 0.16);
+    this.startHum();
+  },
+  fail() {
+    this.stopHum();
+    this.play(220, 75, "sawtooth", 0.3, 0.08);
+  },
   win() {
     this.stopHum();
     [523, 659, 784, 1046].forEach((f, i) => {
